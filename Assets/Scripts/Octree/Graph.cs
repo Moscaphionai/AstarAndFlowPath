@@ -74,6 +74,15 @@ public class Graph
             return false;
         }
 
+        // 重置所有节点状态
+        foreach (Node node in nodes)
+        {
+            node.g = float.MaxValue;
+            node.h = 0;
+            node.f = float.MaxValue;
+            node.cameForm = null;
+        }
+
         List<Node> open = new List<Node>(); //储存可以访问的node
         List<Node> closed = new List<Node>(); //储存不能/已经访问的node
         float tentative_g_score = 0; //可能的cost
@@ -81,7 +90,7 @@ public class Graph
 
         start.g = 0;
         start.h = Vector3.SqrMagnitude(startNode.nodeBounds.center - endNode.nodeBounds.center);
-        start.f = start.h;
+        start.f = start.g + start.h;
         open.Add(start);
 
         while (open.Count > 0)
@@ -98,32 +107,27 @@ public class Graph
             open.RemoveAt(i);
             closed.Add(cur);
 
-            Node neighbour;
             //呃呃，只能从边到达另一个node
             foreach (var e in cur.edgeList)
             {
-                neighbour = e.endNode;
-                //movement cost A.K.A. 直线距离
-                neighbour.g = cur.g +
-                              Vector3.SqrMagnitude(neighbour.octreeNode.nodeBounds.center
-                                                   - cur.octreeNode.nodeBounds.center);
+                Node neighbour = e.endNode;
 
-                if (closed.IndexOf(neighbour) > -1) //跳过特定点
+                if (closed.Contains(neighbour)) //跳过已访问的节点
                     continue;
 
-                //
+                // 计算从起点通过cur到neighbour的代价
                 tentative_g_score = cur.g +
                                     Vector3.SqrMagnitude(neighbour.octreeNode.nodeBounds.center
                                                          - cur.octreeNode.nodeBounds.center);
-                // ???
-                if (open.IndexOf(neighbour) == -1) //未尝试过的node
+                
+                // 检查neighbour是否在open列表中
+                if (!open.Contains(neighbour)) //未尝试过的node
                 {
                     open.Add(neighbour);
                     tentative_is_better = true;
                 }
-                else if (tentative_g_score < neighbour.g) //已尝试过 且 
+                else if (tentative_g_score < neighbour.g) //已尝试过且找到更优路径
                 {
-                    //Debug.LogWarning(tentative_g_score + " " + neighbour.g);
                     tentative_is_better = true;
                 }
                 else
@@ -135,7 +139,8 @@ public class Graph
                 {
                     neighbour.cameForm = cur;
                     neighbour.g = tentative_g_score;
-                    neighbour.h = Vector3.SqrMagnitude(cur.octreeNode.nodeBounds.center -
+                    // 计算从neighbour到终点的距离
+                    neighbour.h = Vector3.SqrMagnitude(neighbour.octreeNode.nodeBounds.center -
                                                        endNode.nodeBounds.center);
                     neighbour.f = neighbour.g + neighbour.h;
                 }
@@ -164,35 +169,6 @@ public class Graph
 
         pathList.Insert(0, startId);
     }
-
-    /// <summary>
-    /// 查找最小的f
-    /// </summary>
-    /// <param name="l"></param>
-    /// <returns>返回索引</returns>
-    /*private int LowestF(List<Node> l)
-    {
-        float lowestF = 0;
-        int count = 0;
-        int iteratorCount = 0;
-        for (int i = 0; i < l.Count; i++)
-        {
-            if (i == 0)
-            {
-                lowestF = l[i].f;
-                iteratorCount = count;
-            }
-            else if (l[i].f <= lowestF)
-            {
-                lowestF = l[i].f;
-                iteratorCount = count;
-            }
-
-            count++;
-        }
-
-        return iteratorCount;
-    }*/
     
     private int LowestF(List<Node> l)
     {
